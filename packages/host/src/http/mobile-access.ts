@@ -28,7 +28,10 @@ const Saved = z.object({
 
 type Saved = z.infer<typeof Saved>;
 
-/** How often it tries again when its address or port isn't free, e.g. until Tailscale has connected after a restart. */
+/**
+ * How often it tries again when its address or port isn't free, e.g. until Tailscale has connected after a restart, and
+ * checks that the address it listens on is still this computer's.
+ */
 const RETRY_MS = 10_000;
 
 export interface MobileAccessOptions {
@@ -194,6 +197,8 @@ export class MobileAccess {
   }
 
   private async stop(): Promise<void> {
+    // Again here: a start that was still going when the restart was asked for may have set one since.
+    clearTimeout(this.retry);
     const {server} = this;
     this.server = undefined;
     this.devices.cancelPairings();
@@ -203,9 +208,41 @@ export class MobileAccess {
     await closed;
   }
 
+  /** Whether this computer still has the address; a server keeps listening on one that's gone, reached by nobody. */
+  private get hasAddress(): boolean {
+    const {address} = this.saved;
+
+    return (
+      address === LOOPBACK || this.addresses().some(a => a.address === address)
+    );
+  }
+
+  /** Runs `check` in a while, unless a restart comes first. */
+  private later(check: () => void): void {
+    this.retry = setTimeout(check, this.options.retryMs ?? RETRY_MS);
+    this.retry.unref();
+  }
+
+  /** Restarts once the address is gone, which says so and tries again until it's back. */
+  private watchAddress(): void {
+    if (this.saved.address === LOOPBACK) return;
+    this.later(() => {
+      if (this.hasAddress) this.watchAddress();
+      else void this.restart();
+    });
+  }
+
   private async listen(): Promise<void> {
     const {port, address} = this.saved;
+
+    if (!this.hasAddress) {
+      this.report('error', whyNot('EADDRNOTAVAIL', port, address));
+
+      return this.later(() => void this.restart());
+    }
+
     const {host, webDir, telemetry} = this.options;
+
     // A retry keeps showing why it isn't up instead of flickering back to "starting".
     if (this.status !== 'error') this.report('starting');
 
@@ -231,6 +268,7 @@ export class MobileAccess {
     if (!failure) {
       server.on('error', err => console.error('Mobile access failed:', err));
       this.server = server;
+      this.watchAddress();
 
       return this.report('on');
     }
@@ -238,12 +276,7 @@ export class MobileAccess {
     const {code} = failure;
     this.report('error', whyNot(code, port, address) ?? failure.message);
     if (code !== 'EADDRINUSE' && code !== 'EADDRNOTAVAIL') return;
-    this.retry = setTimeout(
-      () => void this.restart(),
-      this.options.retryMs ?? RETRY_MS,
-    );
-
-    this.retry.unref();
+    this.later(() => void this.restart());
   }
 }
 

@@ -7,7 +7,10 @@ import {join} from 'node:path';
 import {afterEach, beforeEach, test} from 'node:test';
 
 import {callRemoteHost} from '@n8n-werk/protocol/host-api/http-transport';
-import type {MobileAccessState} from '@n8n-werk/protocol/host-api/ipc';
+import type {
+  MobileAccessState,
+  MobileAddress,
+} from '@n8n-werk/protocol/host-api/ipc';
 import type {Viewing} from '@n8n-werk/protocol/host-api/open-thread';
 import type {SessionInfo} from '@n8n-werk/protocol/host-api/types';
 import {
@@ -52,15 +55,19 @@ const dispatcher = {
   },
 } as unknown as Dispatcher;
 
-function access(): MobileAccess {
+/** Approval requests waiting for an answer. */
+
+function access(
+  addresses: () => MobileAddress[] = () => [
+    {address: '100.64.0.7', kind: 'tailscale', name: 'utun4'},
+  ],
+): MobileAccess {
   const mobile = new MobileAccess({
     dataDir: dir,
     webDir: join(dir, 'web'),
     host: {dispatcher, events},
     onChange: state => states.push(state),
-    addresses: () => [
-      {address: '100.64.0.7', kind: 'tailscale', name: 'utun4'},
-    ],
+    addresses,
     retryMs: 20,
   });
 
@@ -367,4 +374,41 @@ test("a new thread's message never starts it in the worktree another device has 
     ctx.store.threads.map(thread => thread.worktreeId),
     ['a'],
   );
+});
+
+test('an address that goes away is reported, and used again once it is back', async () => {
+  // Stands in for a network's address: bindable anywhere, and not the one that is never checked.
+  const wifi: MobileAddress = {
+    address: 'localhost',
+    kind: 'network',
+    name: 'en0',
+  };
+
+  const other: MobileAddress = {
+    address: '192.168.7.7',
+    kind: 'network',
+    name: 'en1',
+  };
+
+  let addresses = [wifi];
+  const mobile = access(() => addresses);
+  const port = await freePort();
+  await mobile.set({port, address: wifi.address, enabled: true});
+  assert.equal(mobile.state.status, 'on');
+
+  addresses = [other];
+  await until(() => mobile.state.status === 'error');
+  assert.match(mobile.state.error!, /localhost/);
+  assert.equal(mobile.state.address, wifi.address);
+  await assert.rejects(fetch(`http://localhost:${port}/`));
+
+  addresses = [wifi];
+  await until(() => mobile.state.status === 'on');
+  assert.equal((await fetch(`http://localhost:${port}/`)).status, 200);
+
+  await mobile.close();
+  addresses = [];
+  const reported = states.length;
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(states.length, reported);
 });
