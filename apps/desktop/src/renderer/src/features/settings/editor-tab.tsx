@@ -25,7 +25,7 @@ import {Button} from '@/components/ui/button';
 import {Switch} from '@/components/ui/switch';
 import {openKeymapFile, useUserKeymap} from '@/features/vim/user-keymap';
 import {accountInitial} from '@/lib/account';
-import {local} from '@/lib/host';
+import {local, onDesktopHost} from '@/lib/host';
 import {
   BUILT_IN_ICON_THEME,
   type UserIconTheme,
@@ -796,6 +796,7 @@ export function EditorTab({
           >
             <Switch
               aria-label="Share anonymous usage & crash reports"
+              disabled={onDesktopHost()}
               checked={settings.telemetryEnabled}
               onCheckedChange={checked => {
                 void onSave({telemetryEnabled: checked});

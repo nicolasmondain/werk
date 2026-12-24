@@ -40,7 +40,7 @@ import {Tabs, TabsList, TabsTrigger, TabsContent} from '@/components/ui/tabs';
 import type {TodosState} from '@/features/todos';
 import type {Item} from '@/features/transcript/transcript-reducer';
 import {orchestratorArchiveLabel} from '@/lib/archive-time';
-import {host} from '@/lib/host';
+import {host, onDesktopHost} from '@/lib/host';
 import {ipcErrorMessage} from '@/lib/ipc-error';
 import {showNotice} from '@/lib/notify';
 
@@ -104,7 +104,7 @@ function Delegation({project, group}: Pick<Props, 'project' | 'group'>) {
           <label className="flex items-center justify-between gap-2 font-medium">
             {title}
             <Switch
-              disabled={saving}
+              disabled={saving || onDesktopHost()}
               checked={prefs[key]}
               onCheckedChange={value => void save(key, value)}
             />

@@ -65,7 +65,7 @@ import {NEED_DOT, sideNeed, useProjectSort} from '@/features/sidebar';
 import {archiveThreads} from '@/lib/archive';
 import {useBranding} from '@/lib/branding';
 import {useStableCallback} from '@/lib/hooks';
-import {host, local} from '@/lib/host';
+import {host, local, onDesktopHost} from '@/lib/host';
 import {ipcErrorMessage} from '@/lib/ipc-error';
 import {KEEP_AWAKE_MODES, setKeepAwake, useKeepAwake} from '@/lib/keep-awake';
 import {notify} from '@/lib/notify';
@@ -335,10 +335,12 @@ const Rail = memo(function Rail({
                   Reveal in {fileManager}
                 </ContextMenuItem>
               )}
-              <ContextMenuItem onClick={() => onEditProject(p)}>
-                <SettingsIcon size={13} />
-                Workspace settings
-              </ContextMenuItem>
+              {!onDesktopHost() && (
+                <ContextMenuItem onClick={() => onEditProject(p)}>
+                  <SettingsIcon size={13} />
+                  Workspace settings
+                </ContextMenuItem>
+              )}
               <ContextMenuItem
                 disabled={!threadsTruncated && threadIds.length === 0}
                 onClick={() => {
@@ -386,22 +388,26 @@ const Rail = memo(function Rail({
                 Archive all threads
               </ContextMenuItem>
             </ContextMenuGroup>
-            <ContextMenuSeparator />
-            <ContextMenuItem
-              className={menuItemDangerClass}
-              onClick={() => {
-                if (
-                  confirm(
-                    `Delete "${p.name}" and all of its threads? Nothing on disk is touched.`,
-                  )
-                ) {
-                  void host.deleteProject(p.id);
-                }
-              }}
-            >
-              <TrashIcon size={13} />
-              Delete workspace
-            </ContextMenuItem>
+            {!onDesktopHost() && (
+              <>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                  className={menuItemDangerClass}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        `Delete "${p.name}" and all of its threads? Nothing on disk is touched.`,
+                      )
+                    ) {
+                      void host.deleteProject(p.id);
+                    }
+                  }}
+                >
+                  <TrashIcon size={13} />
+                  Delete workspace
+                </ContextMenuItem>
+              </>
+            )}
           </ContextMenuContent>
         </ContextMenu>
       </div>
@@ -509,15 +515,17 @@ const Rail = memo(function Rail({
               {sort.order.map((id, index) => renderProjectItem(id, index))}
             </div>
           )}
-          <RailButton
-            label="New workspace"
-            caption="New"
-            showLabel={showNames}
-            active={creatingProject}
-            onClick={onNewProject}
-          >
-            <PlusIcon size={16} />
-          </RailButton>
+          {!onDesktopHost() && (
+            <RailButton
+              label="New workspace"
+              caption="New"
+              showLabel={showNames}
+              active={creatingProject}
+              onClick={onNewProject}
+            >
+              <PlusIcon size={16} />
+            </RailButton>
+          )}
         </div>
         <div className="flex flex-col items-center gap-1 pt-2">
           {todosOn && (

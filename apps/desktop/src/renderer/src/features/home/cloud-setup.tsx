@@ -44,7 +44,7 @@ import {
 } from '@/components/ui/dialog';
 import {Input} from '@/components/ui/input';
 import {Switch} from '@/components/ui/switch';
-import {host, local} from '@/lib/host';
+import {host, local, onDesktopHost} from '@/lib/host';
 
 const STEPS = [
   {
@@ -147,7 +147,10 @@ export function CloudSetup({
 
         <PageActions>
           {connected ? (
-            <Button disabled={starting} onClick={() => void start()}>
+            <Button
+              disabled={starting || onDesktopHost()}
+              onClick={() => void start()}
+            >
               {starting ? <SpinnerIcon size={13} /> : <CheckIcon size={13} />}
               Set up cloud
             </Button>

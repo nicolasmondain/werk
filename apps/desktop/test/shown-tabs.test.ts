@@ -25,6 +25,17 @@ test('a tab behind a feature flag shows only while the flag is on', () => {
   );
 });
 
+test('a phone using the desktop app gets only the tabs of its own', () => {
+  const tabs = [...TABS, {id: 'editor', perDevice: true}] as const;
+  const all = () => true;
+  assert.deepEqual(
+    shownTabs(tabs, all, false, true).map(t => t.id),
+    ['editor'],
+  );
+
+  assert.equal(shownTabs(tabs, all, false).length, tabs.length);
+});
+
 test('a saved tab that is hidden opens Feature flags instead', () => {
   const off = shownTabs(TABS, () => false);
   assert.equal(tabToOpen('cloud', off, 'flags'), 'flags');

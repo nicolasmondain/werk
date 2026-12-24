@@ -45,6 +45,7 @@ import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import {usePage} from '@/components/use-page';
 import {NEED_DOT} from '@/features/sidebar/thread-needs';
+import {onDesktopHost} from '@/lib/host';
 import {showNotice} from '@/lib/notify';
 import {isShortcut} from '@/lib/shortcuts';
 import {cn} from '@/lib/utils';
@@ -342,6 +343,7 @@ function TasksEmptyState({
           <Button
             size="sm"
             variant="outline"
+            disabled={onDesktopHost()}
             onClick={onConnectSources}
             className="h-7 gap-1.5 px-3"
           >

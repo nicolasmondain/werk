@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterEach, beforeEach, test} from 'node:test';
 
+import type {PendingAction} from '@n8n-werk/protocol';
 import {callRemoteHost} from '@n8n-werk/protocol/host-api/http-transport';
 import type {
   MobileAccessState,
@@ -20,7 +21,9 @@ import {
 
 import type {Dispatcher} from '../src/dispatcher';
 import {HostEvents} from '../src/events';
+import {deviceGate} from '../src/http/device-gate';
 import {DeviceStore} from '../src/http/devices';
+import {createHttpServer} from '../src/http/http-server';
 import {MobileAccess} from '../src/http/mobile-access';
 import {privateAddresses, privateKind} from '../src/http/network-addresses';
 import {showOnHost} from '../src/http/show-on-host';
@@ -56,6 +59,7 @@ const dispatcher = {
 } as unknown as Dispatcher;
 
 /** Approval requests waiting for an answer. */
+const pending = new Map<string, PendingAction>();
 
 function access(
   addresses: () => MobileAddress[] = () => [
@@ -66,6 +70,7 @@ function access(
     dataDir: dir,
     webDir: join(dir, 'web'),
     host: {dispatcher, events},
+    pendingApproval: id => pending.get(id),
     onChange: state => states.push(state),
     addresses,
     retryMs: 20,
@@ -390,6 +395,165 @@ async function pairedPhone(mobile: MobileAccess) {
       viewing,
     });
 }
+
+const exec: PendingAction = {kind: 'exec', command: 'pnpm test'};
+
+const answer = (requestId: string, rest: object = {}) => ({
+  type: 'approval.respond',
+  requestId,
+  decision: 'approve',
+  ...rest,
+});
+
+test('a phone cannot change what agents may do, nor what runs on the computer', async () => {
+  const phone = await pairedPhone(access());
+  calls.length = 0;
+
+  const refused: [string, unknown[]][] = [
+    ['updateSettings', [{policy: 'yolo'}]],
+    ['updateSettings', [{sandbox: false}]],
+    ['updateSettings', [{network: 'full'}]],
+    ['updateSettings', [{favoriteModels: [], policy: 'yolo'}]],
+    ['updateSettings', [{gitToken: 'x'}]],
+    ['settings', [{type: 'settings.setPolicy', policy: 'yolo'}]],
+    [
+      'settings',
+      [{type: 'settings.setThreadAccess', threadId: 'a', policy: 'yolo'}],
+    ],
+    [
+      'settings',
+      [{type: 'settings.setThreadAccess', threadId: 'a', network: 'full'}],
+    ],
+    ['settings', [{type: 'settings.addRule', rule: {}}]],
+    [
+      'mcp',
+      [{type: 'mcp.save', name: 'x', config: {command: 'sh', args: ['-c']}}],
+    ],
+    ['mcp', [{type: 'mcp.trust', projectId: 'p', files: []}]],
+    ['updateModel', ['m', {credentialId: 'c'}]],
+    ['addCredential', [{}]],
+    ['updateCredential', ['c', {}]],
+    ['removeCredential', ['c']],
+    ['modsApprove', ['m', true]],
+    ['modsSetSecrets', [{id: 'm', secrets: {}}]],
+    ['saveBot', [null, {policy: 'yolo'}]],
+    ['updateProject', ['p', {}]],
+    ['updateBoardConfig', [{}]],
+    [
+      'startThread',
+      [{projectId: 'p', text: 'Hi', attachments: [], policy: 'yolo'}],
+    ],
+    [
+      'startThread',
+      [{projectId: 'p', text: 'Hi', attachments: [], unattended: true}],
+    ],
+    ['sendMessage', [{text: 'Hi', attachments: [{path: '/etc/passwd'}]}]],
+    ['saveFile', ['.git/config', '', null]],
+    ['saveFile', ['app/.GIT/hooks/pre-commit', '', null]],
+    // Not in the contract, as a call added to it later would be.
+    ['someNewCall', []],
+  ];
+
+  for (const [name, args] of refused)
+    await assert.rejects(
+      phone(name, args),
+      /on your computer|from a phone|by their path|git's own files/,
+      `${name} ${JSON.stringify(args)}`,
+    );
+  assert.deepEqual(calls, []);
+});
+
+test('a phone reads settings, talks to agents and picks a model', async () => {
+  const phone = await pairedPhone(access());
+  const message = {text: 'Hi', attachments: []};
+
+  const allowed: [string, unknown[]][] = [
+    ['getSettings', []],
+    ['mcp', [{type: 'mcp.list'}]],
+    ['openThread', ['a']],
+    ['threadEventsSince', ['a', 0]],
+    ['sendMessage', [message]],
+    ['messageThread', ['a', message]],
+    ['startThread', [{projectId: 'p', ...message}]],
+    ['sendToThread', ['a', {type: 'session.cancel'}]],
+    ['settings', [{type: 'settings.selectModel', modelId: 'm'}]],
+    ['updateSettings', [{favoriteModels: ['m']}]],
+    ['saveFile', ['.gitignore', '.git/', null]],
+  ];
+
+  calls.length = 0;
+  for (const [name, args] of allowed) await phone(name, args);
+  assert.deepEqual(
+    calls,
+    allowed.map(([name]) => name),
+  );
+});
+
+test('a phone answers one request at a time, and saves no rules', async t => {
+  t.after(() => pending.clear());
+  const phone = await pairedPhone(access());
+  const respond = (msg: unknown) => phone('sendToThread', ['a', msg]);
+  const setPolicy: PendingAction = {
+    kind: 'app',
+    proposal: {
+      domain: 'settings',
+      request: {type: 'settings.setPolicy', policy: 'yolo'},
+    },
+  };
+
+  const question: PendingAction = {
+    kind: 'question',
+    questions: [
+      {type: 'choice', prompt: 'Which?', options: [{label: 'A'}, {label: 'B'}]},
+    ],
+  } as PendingAction;
+
+  pending.set('run', exec);
+  pending.set('policy', setPolicy);
+  pending.set('ask', question);
+  calls.length = 0;
+
+  const remember = [
+    {decision: 'allow', match: {kind: 'exec', command: 'pnpm *'}},
+  ];
+
+  await assert.rejects(respond(answer('run', {remember})), /Rules/);
+  await assert.rejects(phone('send', [answer('run', {remember})]), /Rules/);
+  await assert.rejects(respond(answer('policy')), /approved on your computer/);
+  await assert.rejects(
+    respond(answer('run', {revised: setPolicy})),
+    /approved on your computer/,
+  );
+
+  await assert.rejects(respond(answer('gone')), /no longer waiting/);
+  assert.deepEqual(calls, []);
+
+  await respond(answer('run'));
+  await phone('send', [answer('run')]);
+  await respond(answer('ask', {revised: {...question, skipped: true}}));
+  await respond(answer('policy', {decision: 'reject'}));
+  assert.equal(calls.length, 4);
+});
+
+test("a server's own devices keep every portable call", async t => {
+  const devices = new DeviceStore(dir);
+  const {token} = devices.pair(devices.newPairingCode().code, 'Laptop')!;
+  const server = createHttpServer({
+    gate: deviceGate(devices, {dispatcher, events}),
+  });
+
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const {port} = server.address() as AddressInfo;
+  const call = (name: string, args: unknown[]) =>
+    callRemoteHost({base: `http://127.0.0.1:${port}`, token}, name, args);
+
+  calls.length = 0;
+  await call('updateSettings', [{policy: 'yolo'}]);
+  await call('addCredential', [{}]);
+  await call('sendToThread', ['a', answer('run', {remember: []})]);
+  assert.deepEqual(calls, ['updateSettings', 'addCredential', 'sendToThread']);
+});
 
 test('a phone reads the files of the thread it shows, leaving the computer on its own', async () => {
   const host = await createHost({

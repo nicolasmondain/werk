@@ -8,6 +8,10 @@ import type {
   MobileAddress,
   MobilePairing,
 } from '@n8n-werk/protocol/host-api/ipc';
+import {
+  checkPhoneCall,
+  type PendingApproval,
+} from '@n8n-werk/protocol/host-api/phone-calls';
 import type {TelemetryClient} from '@n8n-werk/telemetry';
 import {z} from 'zod';
 
@@ -39,7 +43,9 @@ export interface MobileAccessOptions {
   /** The built web client. */
   webDir: string;
   /** The host phones reach. */
-  host: Reached;
+  host: Omit<Reached, 'check'>;
+  /** What an approval request asks for, to tell which ones a phone may approve. */
+  pendingApproval: PendingApproval;
   onChange(state: MobileAccessState): void;
   telemetry?: TelemetryClient;
   /** For tests. */
@@ -242,7 +248,11 @@ export class MobileAccess {
       return this.later(() => void this.restart());
     }
 
-    const {host, webDir, telemetry} = this.options;
+    const {webDir, telemetry, pendingApproval} = this.options;
+    const host: Reached = {
+      ...this.options.host,
+      check: (name, args) => checkPhoneCall(name, args, pendingApproval),
+    };
 
     // A retry keeps showing why it isn't up instead of flickering back to "starting".
     if (this.status !== 'error') this.report('starting');

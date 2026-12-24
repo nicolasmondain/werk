@@ -10,6 +10,7 @@ import {
 
 import {SourceIcon} from '@/components/source-icons';
 import {SidebarNav, SidebarSection} from '@/features/sidebar/sidebar-parts';
+import {onDesktopHost} from '@/lib/host';
 
 import {matchesDateView} from './date-filters';
 import type {TodosState} from './use-todos';
@@ -174,15 +175,17 @@ export function TodosNav({todos}: {todos: TodosState}) {
           );
         })}
 
-        <SidebarNav
-          onClick={() => setSourcesOpen(true)}
-          className="mt-1 text-muted-ink hover:text-ink"
-        >
-          <span className="flex items-center gap-2">
-            <PlusIcon size={14} className="shrink-0" />
-            Manage sources
-          </span>
-        </SidebarNav>
+        {!onDesktopHost() && (
+          <SidebarNav
+            onClick={() => setSourcesOpen(true)}
+            className="mt-1 text-muted-ink hover:text-ink"
+          >
+            <span className="flex items-center gap-2">
+              <PlusIcon size={14} className="shrink-0" />
+              Manage sources
+            </span>
+          </SidebarNav>
+        )}
       </div>
     </div>
   );

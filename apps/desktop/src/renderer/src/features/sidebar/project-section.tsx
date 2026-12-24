@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {ModMenuItems, useModUiContext} from '@/features/mods';
 import {archiveThreads} from '@/lib/archive';
-import {host} from '@/lib/host';
+import {host, onDesktopHost} from '@/lib/host';
 
 import {SidebarAction} from './sidebar-parts';
 
@@ -61,10 +61,12 @@ export function ProjectMenu({
           </DropdownMenuItem>
         )}
         {extra}
-        <DropdownMenuItem onClick={onEdit}>
-          <SettingsIcon size={13} />
-          Workspace settings
-        </DropdownMenuItem>
+        {!onDesktopHost() && (
+          <DropdownMenuItem onClick={onEdit}>
+            <SettingsIcon size={13} />
+            Workspace settings
+          </DropdownMenuItem>
+        )}
         {threadIds && (
           <DropdownMenuItem
             disabled={threadIds.length === 0}
@@ -100,22 +102,26 @@ export function ProjectMenu({
             />
           </>
         )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => {
-            if (
-              confirm(
-                `Delete "${project.name}" and all of its threads? Nothing on disk is touched.`,
-              )
-            ) {
-              void host.deleteProject(project.id);
-            }
-          }}
-        >
-          <TrashIcon size={13} />
-          Delete workspace
-        </DropdownMenuItem>
+        {!onDesktopHost() && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                if (
+                  confirm(
+                    `Delete "${project.name}" and all of its threads? Nothing on disk is touched.`,
+                  )
+                ) {
+                  void host.deleteProject(project.id);
+                }
+              }}
+            >
+              <TrashIcon size={13} />
+              Delete workspace
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -8,7 +8,7 @@ import {
 } from '@/components/model-effort-picker';
 import {Button} from '@/components/ui/button';
 import {ModStatusPills} from '@/features/mods';
-import {host} from '@/lib/host';
+import {host, onDesktopHost} from '@/lib/host';
 import {contextLimitOptions, formatTokens} from '@/lib/model-format';
 
 type ModelInfo = AppSettings['models'][number];
@@ -357,23 +357,25 @@ export function ComposerControls({
           )}
         />
       )}
-      <ApprovalsPicker
-        iconOnly
-        value={policy}
-        onChange={async value => {
-          if (!value) return;
-          onSettings(
-            threadId
-              ? await host.settings({
-                  type: 'settings.setThreadAccess',
-                  threadId,
-                  policy: value,
-                })
-              : await host.updateSettings({policy: value}),
-          );
-        }}
-      />
-      {!hideNetwork && (
+      {!onDesktopHost() && (
+        <ApprovalsPicker
+          iconOnly
+          value={policy}
+          onChange={async value => {
+            if (!value) return;
+            onSettings(
+              threadId
+                ? await host.settings({
+                    type: 'settings.setThreadAccess',
+                    threadId,
+                    policy: value,
+                  })
+                : await host.updateSettings({policy: value}),
+            );
+          }}
+        />
+      )}
+      {!hideNetwork && !onDesktopHost() && (
         <NetworkPicker
           iconOnly
           value={network}

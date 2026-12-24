@@ -31,7 +31,7 @@ import {
   DropdownMenuSubContent,
 } from '@/components/ui/dropdown-menu';
 import {defaultGroup, assignWorktree} from '@/features/workspace-groups/state';
-import {host, local as localApi} from '@/lib/host';
+import {host, local as localApi, onDesktopHost} from '@/lib/host';
 import {ipcErrorMessage} from '@/lib/ipc-error';
 import {showNotice} from '@/lib/notify';
 
@@ -368,32 +368,36 @@ export function cloudMenuItems({
           Secret files…
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem
-        disabled={!onOpenCloudSettings}
-        onClick={() => onOpenCloudSettings?.()}
-      >
-        <CloudIcon size={13} />
-        Cloud settings
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        variant="destructive"
-        disabled={busy}
-        onClick={() => {
-          if (
-            !window.confirm(
-              `Reset ${project.name}'s Cloud?\nIts machine, Cloud's checkout and every cloud worktree are deleted, with any work not pushed or brought to this computer. Threads stay, and the next Cloud thread sets it up again.`,
-            )
-          )
-            return;
-          void host
-            .resetCloud(project.id)
-            .catch(err => onError(ipcErrorMessage(err)));
-        }}
-      >
-        <TrashIcon size={13} />
-        Reset cloud
-      </DropdownMenuItem>
+      {!onDesktopHost() && (
+        <>
+          <DropdownMenuItem
+            disabled={!onOpenCloudSettings}
+            onClick={() => onOpenCloudSettings?.()}
+          >
+            <CloudIcon size={13} />
+            Cloud settings
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={busy}
+            onClick={() => {
+              if (
+                !window.confirm(
+                  `Reset ${project.name}'s Cloud?\nIts machine, Cloud's checkout and every cloud worktree are deleted, with any work not pushed or brought to this computer. Threads stay, and the next Cloud thread sets it up again.`,
+                )
+              )
+                return;
+              void host
+                .resetCloud(project.id)
+                .catch(err => onError(ipcErrorMessage(err)));
+            }}
+          >
+            <TrashIcon size={13} />
+            Reset cloud
+          </DropdownMenuItem>
+        </>
+      )}
     </>
   );
 }

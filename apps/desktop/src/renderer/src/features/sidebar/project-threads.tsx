@@ -25,7 +25,7 @@ import {
   defaultGroup,
   selectedGroup,
 } from '@/features/workspace-groups/state';
-import {host} from '@/lib/host';
+import {host, onDesktopHost} from '@/lib/host';
 import {ipcErrorMessage} from '@/lib/ipc-error';
 import {dismissNotice, showNotice} from '@/lib/notify';
 import type {Place} from '@/lib/places';
@@ -258,7 +258,7 @@ export function ProjectThreads({
   /** Worktrees on disk the sidebar doesn't have, read again whenever the project's worktrees or git state change. */
   const [outside, setOutside] = useState<OutsideWorktree[]>([]);
   const [managing, setManaging] = useState<'outside' | 'in-loop' | null>(null);
-  const outsideOn = !cloudHome && localStatus?.git === true;
+  const outsideOn = !cloudHome && !onDesktopHost() && localStatus?.git === true;
   const tracked = project.worktrees.length;
 
   useEffect(() => {

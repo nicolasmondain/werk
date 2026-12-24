@@ -425,6 +425,7 @@ export async function createHost({
           }));
         },
       },
+      pendingApproval: id => context.pendingApproval(id),
       onChange: state => events.push('mobileAccessChanged', state),
       telemetry: context.telemetry,
     });

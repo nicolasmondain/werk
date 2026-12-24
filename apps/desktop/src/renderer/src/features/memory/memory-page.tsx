@@ -71,7 +71,7 @@ import {Textarea} from '@/components/ui/textarea';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {usePage} from '@/components/use-page';
 import {ProjectGlyph} from '@/features/projects';
-import {host} from '@/lib/host';
+import {host, onDesktopHost} from '@/lib/host';
 import {ipcErrorMessage} from '@/lib/ipc-error';
 import {notify} from '@/lib/notify';
 import {isShortcut} from '@/lib/shortcuts';
@@ -1284,6 +1284,7 @@ function PendingView({
             label={settings.memoryAskFirst ? 'Ask me first' : 'Automatically'}
             value={settings.memoryAskFirst ? 'ask' : 'auto'}
             aria-label="Save new memories"
+            disabled={onDesktopHost()}
             onValueChange={value =>
               void onSave({memoryAskFirst: value === 'ask'})
             }

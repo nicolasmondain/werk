@@ -268,6 +268,7 @@ import {
   host,
   local as localApi,
   NEW_THREAD_EVENT,
+  onDesktopHost,
   OPEN_BOARD_EVENT,
   OPEN_OVERVIEW_EVENT,
   OPEN_THREAD_EVENT,
@@ -437,14 +438,16 @@ export function App() {
   );
 
   const boardOn = useFeatureFlag('board');
-  const voiceControlOn = useFeatureFlag('voiceControl');
+  // Voice connects with the computer's keys, which a phone isn't given.
+  const voiceControlOn = useFeatureFlag('voiceControl') && !onDesktopHost();
   const modsOn = useFeatureFlag('mods');
   const projectsOn = useFeatureFlag('projects');
   // A tab whose feature flag is off (e.g. Cloud, opened from an old error) shows Feature flags, where it's turned on.
+  const settingsTabs = useSettingsTabs();
   const settingsTab = tabToOpen<SettingsTabId>(
     storedSettingsTab,
-    useSettingsTabs(),
-    'flags',
+    settingsTabs,
+    onDesktopHost() ? 'editor' : 'flags',
   );
 
   const showingMods =
@@ -634,7 +637,9 @@ export function App() {
     rewind,
   } = useAppState({
     onSettingsLoaded: s => {
-      if (s.models.every(m => m.keySource === 'missing')) setOnboarding(true);
+      // Setup adds keys, which a phone can't: it's done on the computer.
+      if (!onDesktopHost() && s.models.every(m => m.keySource === 'missing'))
+        setOnboarding(true);
       // After a factory reset, setup shows even when a key in the environment already connects a model.
       void local
         ?.takeFactoryReset()
@@ -1947,8 +1952,21 @@ export function App() {
     where.placement === 'cloud',
   );
 
+  /** On a phone using this computer: says that what was asked for is changed there, and returns true. */
+  const onlyAtComputer = (): boolean => {
+    if (!onDesktopHost()) return false;
+    showNotice({
+      tone: 'info',
+      title: 'Change this in n8n Werk on your computer.',
+    });
+
+    return true;
+  };
+
   // Settings overlays the current view, so closing it returns to where the user was.
   const openSettings = (tab?: SettingsTabId) => {
+    if (tab && !settingsTabs.some(t => t.id === tab) && onlyAtComputer())
+      return;
     if (tab) setSettingsTab(tab);
     dispatch({type: 'cover', cover: {kind: 'rail', page: 'settings'}});
   };
@@ -2649,6 +2667,7 @@ export function App() {
             : {kind: 'project', projectId: column.section.projectId};
 
   const openHub = (next: HubView) => {
+    if (next.page === 'bot' && onlyAtComputer()) return;
     dispatch({type: 'cover', cover: {kind: 'hub', hub: next}});
   };
 
@@ -2891,44 +2910,48 @@ export function App() {
       : undefined;
 
   const desktopApi = localApi();
-  const keyFix = threadModel
-    ? {
-        provider: threadModel.providerName,
-        subscriptionLabel: threadSubLabel,
-        reconnectSubscription:
-          threadSubProvider && threadCredential && desktopApi
-            ? async () => {
-                setSettings(
-                  await desktopApi.signInSubscription(
-                    threadSubProvider,
-                    threadCredential.id,
-                  ),
-                );
+  // Keys are changed on the computer, not from a phone.
+  const keyFix =
+    threadModel && !onDesktopHost()
+      ? {
+          provider: threadModel.providerName,
+          subscriptionLabel: threadSubLabel,
+          reconnectSubscription:
+            threadSubProvider && threadCredential && desktopApi
+              ? async () => {
+                  setSettings(
+                    await desktopApi.signInSubscription(
+                      threadSubProvider,
+                      threadCredential.id,
+                    ),
+                  );
 
-                const last = transcript.items.findLast(
-                  item => item.kind === 'user',
-                );
+                  const last = transcript.items.findLast(
+                    item => item.kind === 'user',
+                  );
 
-                if (last?.kind === 'user') void send(last.text, []);
-              }
-            : undefined,
-        cancelSubscriptionReconnect:
-          threadSubProvider && desktopApi
-            ? () => desktopApi.cancelSubscriptionSignIn(threadSubProvider)
-            : undefined,
-        openSettings: () => {
-          setSettingsTab('models');
-          openSettings();
-        },
-        openCloudSettings: () => openSettings('cloud'),
-        save: async (apiKey: string) => {
-          setSettings(await host.testModelKey(threadModel.id, apiKey));
-          const last = transcript.items.findLast(item => item.kind === 'user');
+                  if (last?.kind === 'user') void send(last.text, []);
+                }
+              : undefined,
+          cancelSubscriptionReconnect:
+            threadSubProvider && desktopApi
+              ? () => desktopApi.cancelSubscriptionSignIn(threadSubProvider)
+              : undefined,
+          openSettings: () => {
+            setSettingsTab('models');
+            openSettings();
+          },
+          openCloudSettings: () => openSettings('cloud'),
+          save: async (apiKey: string) => {
+            setSettings(await host.testModelKey(threadModel.id, apiKey));
+            const last = transcript.items.findLast(
+              item => item.kind === 'user',
+            );
 
-          if (last?.kind === 'user') void send(last.text, []);
-        },
-      }
-    : undefined;
+            if (last?.kind === 'user') void send(last.text, []);
+          },
+        }
+      : undefined;
 
   // For an error that stopped the session, saving a key only fixes the session: there's no failed message to resend.
   const sessionKeyFix = keyFix && {
@@ -3029,11 +3052,13 @@ export function App() {
             ? {kind: 'branch' as const, label: checkoutGit.branch}
             : null;
 
-  const openProject = (next: Project | null, tab: ProjectTabId = 'general') =>
+  const openProject = (next: Project | null, tab: ProjectTabId = 'general') => {
+    if (onlyAtComputer()) return;
     dispatch({
       type: 'cover',
       cover: {kind: 'project', editor: {projectId: next?.id ?? null, tab}},
     });
+  };
 
   const closeProject = () => dispatch({type: 'uncover', kind: 'project'});
   const closeRail = () => dispatch({type: 'uncover', kind: 'rail'});
@@ -4977,7 +5002,9 @@ export function App() {
         ) ?? voicePendingApprovalsRef.current.get(requestId);
 
       const rules =
-        remember && pending?.suggest?.length ? pending.suggest : undefined;
+        remember && !onDesktopHost() && pending?.suggest?.length
+          ? pending.suggest
+          : undefined;
 
       if (threadId && threadId !== session.threadId) {
         void host.sendToThread(threadId, {

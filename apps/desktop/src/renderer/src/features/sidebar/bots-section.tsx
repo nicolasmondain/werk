@@ -72,7 +72,7 @@ import {
   type BotTreeDrag,
   useBotTreeDnd,
 } from '@/features/bots/use-bot-tree-dnd';
-import {host} from '@/lib/host';
+import {host, onDesktopHost} from '@/lib/host';
 import {isShortcut} from '@/lib/shortcuts';
 import {cn} from '@/lib/utils';
 
@@ -592,6 +592,7 @@ export function BotTreeList({
   );
 
   function move(id: string, index: number, parentId: string | null) {
+    if (onDesktopHost()) return;
     const seen = new Set<string>();
     let current = parentId;
 
@@ -702,7 +703,9 @@ export function BotTreeList({
                         title={
                           waitText ? `${bot.name} · ${waitText}` : bot.name
                         }
-                        onPointerDown={e => dnd.onPointerDown(bot.id, e)}
+                        onPointerDown={e => {
+                          if (!onDesktopHost()) dnd.onPointerDown(bot.id, e);
+                        }}
                         onKeyDown={e => {
                           if (isShortcut('reorder-item', e)) {
                             e.preventDefault();
@@ -907,7 +910,8 @@ export function BotMenuItems({
             )}
           </Sub>
         )}
-        {targets &&
+        {!onDesktopHost() &&
+          targets &&
           (targets.canMoveToTopLevel || targets.parents.length > 0) && (
             <Sub>
               <SubTrigger>
@@ -977,16 +981,25 @@ export function BotMenuItems({
           {bot.muted ? <BellIcon size={13} /> : <BellOffIcon size={13} />}
           {bot.muted ? 'Unmute notifications' : 'Mute notifications'}
         </Item>
-        <Item onClick={() => onBotSettings(bot)}>
-          <Settings2Icon size={13} />
-          Bot settings
-        </Item>
+        {!onDesktopHost() && (
+          <Item onClick={() => onBotSettings(bot)}>
+            <Settings2Icon size={13} />
+            Bot settings
+          </Item>
+        )}
       </Group>
-      <Separator />
-      <Item className={menuItemDangerClass} onClick={() => onDeleteBot(bot)}>
-        <TrashIcon size={13} />
-        Delete bot
-      </Item>
+      {!onDesktopHost() && (
+        <>
+          <Separator />
+          <Item
+            className={menuItemDangerClass}
+            onClick={() => onDeleteBot(bot)}
+          >
+            <TrashIcon size={13} />
+            Delete bot
+          </Item>
+        </>
+      )}
     </>
   );
 }

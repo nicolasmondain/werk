@@ -43,7 +43,7 @@ import {BotFace} from '@/features/bots/bot-face';
 import {useBots} from '@/features/bots/use-bots';
 import {ModThreadBadges} from '@/features/mods';
 import {useSettings} from '@/features/settings/use-settings';
-import {host} from '@/lib/host';
+import {host, onDesktopHost} from '@/lib/host';
 import {relativeTime} from '@/lib/relative-time';
 import {cn} from '@/lib/utils';
 
@@ -444,31 +444,33 @@ export function BoardPage({
             stageName={stages[0]?.name ?? 'Prepare'}
             onSend={handleSendNew}
           />
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  title="Board options"
-                  aria-label="Board options"
-                  className="text-muted-ink hover:text-ink"
-                />
-              }
-            >
-              <EllipsisIcon size={15} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => setConfirmDeleteOpen(true)}
+          {!onDesktopHost() && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    title="Board options"
+                    aria-label="Board options"
+                    className="text-muted-ink hover:text-ink"
+                  />
+                }
               >
-                <Trash2Icon size={13} />
-                Delete board
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <EllipsisIcon size={15} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-40">
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setConfirmDeleteOpen(true)}
+                >
+                  <Trash2Icon size={13} />
+                  Delete board
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
@@ -503,6 +505,7 @@ export function BoardPage({
                 <div className="flex items-center justify-between gap-2 border-b border-hairline-soft px-3.5 py-2.5">
                   <button
                     type="button"
+                    disabled={onDesktopHost()}
                     onClick={() => setEditingStageId(stage.id)}
                     className="group flex min-w-0 flex-1 items-center gap-2 text-left"
                     title="Configure stage prompt, gate, and bots"

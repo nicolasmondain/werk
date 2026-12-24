@@ -20,6 +20,7 @@ import {BotFace} from '@/features/bots/bot-face';
 import {useBots} from '@/features/bots/use-bots';
 import {PixelDither} from '@/features/home/home';
 import {useSettings} from '@/features/settings/use-settings';
+import {onDesktopHost} from '@/lib/host';
 import {cn} from '@/lib/utils';
 
 const STAGE_DESCRIPTIONS: Record<string, string> = {
@@ -261,14 +262,18 @@ export function BoardOnboarding({
         <div className="flex items-center gap-3">
           <Button
             type="button"
-            disabled={enabling}
+            disabled={enabling || onDesktopHost()}
             onClick={() => void handleEnable()}
             className="gap-1.5"
           >
             <span>{enabling ? 'Setting up board…' : 'Enable board'}</span>
             {!enabling && <ArrowRightIcon size={14} />}
           </Button>
-          <span className="text-[12px] text-muted-soft">{setupSummary}</span>
+          <span className="text-[12px] text-muted-soft">
+            {onDesktopHost()
+              ? 'Enable the board on your computer first.'
+              : setupSummary}
+          </span>
         </div>
       </div>
     </div>
