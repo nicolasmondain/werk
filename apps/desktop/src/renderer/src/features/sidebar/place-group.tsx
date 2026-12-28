@@ -42,7 +42,7 @@ const GUIDE = 'place-threads ml-[15px] border-l border-hairline-soft pl-1';
 /**
  * A place and its threads, newest first, under its row. Every place starts open; folding one is remembered (see
  * `place-folds`). An open place shows five threads, and "More" adds five at a time; the open thread is always
- * listed, wherever it falls, including peeking under its header while the place is folded.
+ * listed there, wherever it falls. Folding a place puts it away with the rest.
  */
 export function PlaceGroup({
   project,
@@ -90,15 +90,11 @@ export function PlaceGroup({
   }
 
   const own = [...threads].sort(pinnedThenRecent);
-  // Folded, a checkout keeps the open thread in view under its row; a project's Threads group folds it away too, as
-  // its own row is the only sign of the fold when the project has few threads.
-  const staysOpen = (t: ThreadSummary) => !groupId && t.id === activeThreadId;
-  // Pinned threads stay in view as well, unless they're all the fold would hide: folding must hide something.
-  const pinnedStay = own.some(t => !t.pinned && !staysOpen(t));
+  // Folded, a place keeps its pinned threads in view, unless they're all the fold would hide: folding must hide
+  // something. The open thread folds away like any other, or folding a place that holds only it would do nothing.
+  const pinnedStay = own.some(t => !t.pinned);
   const peeking =
-    folded && !forceFolded
-      ? own.filter(t => (pinnedStay && t.pinned) || staysOpen(t))
-      : [];
+    folded && !forceFolded && pinnedStay ? own.filter(t => t.pinned) : [];
 
   const peekIds = new Set(peeking.map(t => t.id));
 
@@ -336,7 +332,7 @@ export function PlaceGroup({
 }
 
 /**
- * While a place is folded, keep its active draft, its pinned threads and the open thread visible right under the header.
+ * While a place is folded, keep its active draft and its pinned threads visible right under the header.
  */
 function FoldedActivePeek({
   project,
