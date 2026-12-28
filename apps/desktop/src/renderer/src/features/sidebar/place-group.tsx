@@ -82,25 +82,10 @@ export function PlaceGroup({
   const key = groupId ? projectThreadsKey(place, groupId) : place;
   const [limit, setLimit] = usePlaceLimit(project.id, key);
 
-  let folded = false;
-
-  if (header) {
-    if (forceFolded) folded = true;
-    else folded = defaultFolded ? !openedHere : folds.has(key);
-  }
-
   const own = [...threads].sort(pinnedThenRecent);
   // Folded, a checkout keeps the open thread in view under its row; a project's Threads group folds it away too, as
   // its own row is the only sign of the fold when the project has few threads.
   const staysOpen = (t: ThreadSummary) => !groupId && t.id === activeThreadId;
-  // Pinned threads stay in view as well, unless they're all the fold would hide: folding must hide something.
-  const pinnedStay = own.some(t => !t.pinned && !staysOpen(t));
-  const peeking =
-    folded && !forceFolded
-      ? own.filter(t => (pinnedStay && t.pinned) || staysOpen(t))
-      : [];
-
-  const peekIds = new Set(peeking.map(t => t.id));
 
   const worktree = project.worktrees.find(w => w.id === place);
   const mainPlacement = place === 'cloud' ? 'cloud' : 'local';
@@ -116,6 +101,28 @@ export function PlaceGroup({
   const hasDraft = useHasDraft(draftKey);
   const subDrafting = drafting && draftParentId !== null;
   const ownDrafting = drafting && !subDrafting;
+
+  // The open thread and the open draft stay in view, so with nothing else listed a fold would hide nothing: the place
+  // then reads as open and can't be folded. A fold saved before is kept, and applies again once it hides something.
+  const foldable =
+    own.some(t => !staysOpen(t)) ||
+    (!ownDrafting && (hasDraft || own.length === 0));
+
+  let folded = false;
+
+  if (header) {
+    if (forceFolded) folded = true;
+    else if (foldable) folded = defaultFolded ? !openedHere : folds.has(key);
+  }
+
+  // Pinned threads stay in view as well, unless they're all the fold would hide: folding must hide something.
+  const pinnedStay = own.some(t => !t.pinned && !staysOpen(t));
+  const peeking =
+    folded && !forceFolded
+      ? own.filter(t => (pinnedStay && t.pinned) || staysOpen(t))
+      : [];
+
+  const peekIds = new Set(peeking.map(t => t.id));
   const peekingDraft = !forceFolded && folded && ownDrafting;
 
   // Left empty while folded, the peeked draft row stays until it has folded shut, as an archived row does.
@@ -236,7 +243,9 @@ export function PlaceGroup({
     <div data-tree-place={header ? true : undefined} className="mb-1.5">
       {header?.({
         folded,
+        foldable,
         onToggle: () => {
+          if (!foldable) return;
           if (defaultFolded) setOpenedHere(v => !v);
           else setFolded(key, !folded);
         },

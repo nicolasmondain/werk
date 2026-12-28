@@ -68,6 +68,8 @@ const FINISHED_WORD: Record<WorktreeFinished, string> = {
 /** A place heading its own threads in the list: a click on its row folds them or opens them again. */
 export interface PlaceFold {
   folded: boolean;
+  /** Folding would hide something; if not, the row says it can't be folded. */
+  foldable: boolean;
   onToggle: () => void;
   /** Its threads out of sight (all of them while folded), whose most urgent need the row's dot shows. */
   offscreen: ThreadSummary[];
@@ -234,10 +236,13 @@ export function PlaceHeader({
 
   // Threads listed under the row show their own dots; the row's is for those out of sight.
   const unseen = fold ? fold.offscreen : threads;
+  const foldDisabled = fold ? !fold.foldable : false;
   const rowTitle = fold
-    ? fold.folded
-      ? `Show threads in ${name}`
-      : `Fold ${name}`
+    ? foldDisabled
+      ? 'Only the open thread is here'
+      : fold.folded
+        ? `Show threads in ${name}`
+        : `Fold ${name}`
     : `New thread in ${name}`;
 
   const effectivePlacement: Placement =
@@ -395,7 +400,11 @@ export function PlaceHeader({
           twoLines ? 'items-start py-[3px]' : 'items-center',
           !renaming &&
             !removing &&
-            (dragging ? 'cursor-grabbing' : 'cursor-pointer'),
+            (dragging
+              ? 'cursor-grabbing'
+              : foldDisabled
+                ? 'cursor-not-allowed'
+                : 'cursor-pointer'),
         )}
         title={renaming || removing || branchTooltip ? undefined : rowTitle}
         onPointerDown={e => {
@@ -441,6 +450,7 @@ export function PlaceHeader({
               className={cn(
                 'transition-transform duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none',
                 fold.folded && '-rotate-90',
+                foldDisabled && 'opacity-40',
               )}
             />
           </span>
@@ -485,7 +495,8 @@ export function PlaceHeader({
                           data-place-name
                           aria-label={shortName ?? name}
                           aria-expanded={fold ? !fold.folded : undefined}
-                          className="min-w-0 shrink cursor-pointer truncate text-left"
+                          aria-disabled={foldDisabled || undefined}
+                          className="min-w-0 shrink cursor-[inherit] truncate text-left"
                         />
                       }
                     >
@@ -507,7 +518,8 @@ export function PlaceHeader({
                     type="button"
                     data-place-name
                     aria-expanded={fold ? !fold.folded : undefined}
-                    className="min-w-0 shrink cursor-pointer truncate text-left"
+                    aria-disabled={foldDisabled || undefined}
+                    className="min-w-0 shrink cursor-[inherit] truncate text-left"
                     title={branchTooltip ? undefined : tooltip}
                   >
                     {label}
@@ -523,6 +535,7 @@ export function PlaceHeader({
                     className={cn(
                       'shrink-0 text-muted-soft transition-transform duration-(--duration-fast) ease-(--ease-out) motion-reduce:transition-none in-[.project-tree]:hidden',
                       fold.folded && '-rotate-90',
+                      foldDisabled && 'opacity-40',
                     )}
                   />
                 )}
