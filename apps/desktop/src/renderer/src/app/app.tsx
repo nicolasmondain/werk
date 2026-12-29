@@ -364,6 +364,7 @@ import {useAgentPanes} from './use-agent-panes';
 import {useAppShortcuts} from './use-app-shortcuts';
 import {useAppState} from './use-app-state';
 import {useCheckoutGit} from './use-checkout-git';
+import {useClaudeCliNotice} from './use-claude-cli-notice';
 import {useCloudProgress} from './use-cloud-progress';
 import {useItemsDerived} from './use-items-derived';
 import {useModThreadDraft} from './use-mod-thread-draft';
@@ -2194,6 +2195,7 @@ export function App() {
     },
     onNextNeedy: () => keys.current.nextNeedy(),
     onPickWorkspace: n => keys.current.pickWorkspace(n),
+    onHistory: direction => navHistoryRef.current?.[direction](),
     onEscapeKey: () => keys.current.escape(),
   });
 
@@ -2300,6 +2302,21 @@ export function App() {
   const updateBadge = useUpdateNotice(local, () =>
     openSettings('updates', {updatesSource: 'notice'}),
   );
+
+  const activeClaudeSubCredentialId = (() => {
+    const model = settings?.models.find(m => m.id === session?.modelId);
+    const cred = model?.credentialId
+      ? settings?.credentials.find(c => c.id === model.credentialId)
+      : undefined;
+
+    return cred &&
+      isSubscriptionCredential(cred) &&
+      subscriptionProviderFor(cred) === 'anthropic'
+      ? cred.id
+      : null;
+  })();
+
+  useClaudeCliNotice(local, activeClaudeSubCredentialId);
 
   useModThreadDraft();
   const {activePrompt: modPrompt, respondPrompt: respondModPrompt} =
@@ -4051,7 +4068,7 @@ export function App() {
           }),
         );
     },
-    // Cmd+Shift+A archives the open thread (with an Undo toast).
+    // Cmd+Shift+Backspace archives the open thread (with an Undo toast).
     archiveThread: () => {
       if (
         !thread ||
