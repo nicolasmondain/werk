@@ -4572,9 +4572,11 @@ export function App() {
       },
       files: explorerKey
         ? {
-            open: path => {
+            open: (path, line) => {
               toThread();
-              setActiveTabId(openProjectFile(path));
+              const id = openProjectFile(path);
+              if (line) revealFileLine(id, line);
+              setActiveTabId(id);
             },
             show: dir => {
               toThread();
