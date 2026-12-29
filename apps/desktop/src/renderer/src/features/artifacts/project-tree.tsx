@@ -153,8 +153,13 @@ export function ProjectTree({
   /** A new file was asked for elsewhere (the palette): the name field opens as New file's does, once the tree is read. */
   askNew?: boolean;
   selected: string | null;
-  /** A file was clicked. */
-  onSelect: (path: string, newTab?: boolean, split?: Edge) => void;
+  /** A file was clicked, or a match in its contents, on `line`. */
+  onSelect: (
+    path: string,
+    newTab?: boolean,
+    split?: Edge,
+    line?: number,
+  ) => void;
   /** Changes on each Cmd+Shift+F, to open a search in the files' contents. */
   search?: number;
   /**
@@ -905,7 +910,7 @@ export function ProjectTree({
     return (
       <ContentSearch
         focusSignal={focusSignal}
-        onOpen={onSelect}
+        onOpen={(m, newTab, split) => onSelect(m.path, newTab, split, m.line)}
         onClose={() => setSearching(false)}
       />
     );

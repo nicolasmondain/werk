@@ -259,7 +259,8 @@ export function FileView({
           setError(null);
 
           if (line && f.type === 'text') {
-            setView('source');
+            // Split has the source on screen already.
+            setView(v => (v === 'split' ? v : 'source'));
             setFlash([{start: line, end: line}]);
           }
 

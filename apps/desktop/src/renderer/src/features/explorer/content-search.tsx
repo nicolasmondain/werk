@@ -53,7 +53,11 @@ export function ContentSearch({
 }: {
   /** Changes each time the search should take focus (opened via Cmd+Shift+F). */
   focusSignal: number;
-  onOpen: (path: string, newTab?: boolean, split?: Edge) => void;
+  /**
+   * A match was picked: opens its file at its line.
+   * shortcut: the line dates from the search, so it's off once the file changes; search again on changes if reported.
+   */
+  onOpen: (match: CodeMatch, newTab?: boolean, split?: Edge) => void;
   onClose: () => void;
 }) {
   const {canSplit} = useArtifacts();
@@ -259,14 +263,12 @@ export function ContentSearch({
             {ms.map((m, i) => (
               <WithSplitMenu
                 key={i}
-                onOpen={() => onOpen(m.path, false)}
-                onSplit={
-                  canSplit ? edge => onOpen(m.path, true, edge) : undefined
-                }
+                onOpen={() => onOpen(m)}
+                onSplit={canSplit ? edge => onOpen(m, true, edge) : undefined}
               >
                 <button
                   type="button"
-                  onClick={e => onOpen(m.path, e.metaKey || e.ctrlKey)}
+                  onClick={e => onOpen(m, e.metaKey || e.ctrlKey)}
                   className="flex w-full cursor-pointer items-baseline gap-2 truncate rounded-(--radius-sm) px-3 py-0.5 text-left type-small text-body-strong hover:bg-floor-hover"
                 >
                   <span className="shrink-0 tabular-nums text-muted-soft">
