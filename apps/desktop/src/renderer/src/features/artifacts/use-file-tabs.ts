@@ -60,11 +60,16 @@ export function useFileTabs(threadId: string | null) {
   const open = useCallback(
     (path: string, options: OpenFileTabOptions = {}): string => {
       const id = fileTabId(path, options.diff, options.base);
+      // A jump still waiting for this file is an earlier click's: the caller sets its own after.
+      setJump(prev =>
+        prev?.threadId === threadId && prev.id === id ? null : prev,
+      );
+
       update(list => openFileTabInList(list, path, options).tabs);
 
       return id;
     },
-    [update],
+    [threadId, update],
   );
 
   /** Opens the tab that waits for a file from the file tree, or finds the open one; returns its id. */
@@ -89,15 +94,8 @@ export function useFileTabs(threadId: string | null) {
   }, [update]);
 
   const close = useCallback(
-    (id: string) => {
-      // Closing during a read cancels its completion callback. Don't replay the jump on reopen.
-      setJump(prev =>
-        prev?.threadId === threadId && prev.id === id ? null : prev,
-      );
-
-      update(list => list.filter(t => t.id !== id));
-    },
-    [threadId, update],
+    (id: string) => update(list => list.filter(t => t.id !== id)),
+    [update],
   );
 
   /** Moves one key's tabs to another, ahead of any it has: a new thread's page to the thread it started. */
