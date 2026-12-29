@@ -910,9 +910,7 @@ export function ProjectTree({
     return (
       <ContentSearch
         focusSignal={focusSignal}
-        onOpen={(path, line, newTab, split) =>
-          onSelect(path, newTab, split, line)
-        }
+        onOpen={(m, newTab, split) => onSelect(m.path, newTab, split, m.line)}
         onClose={() => setSearching(false)}
       />
     );

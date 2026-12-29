@@ -54,12 +54,7 @@ export interface UseRightPanelOptions {
   onAskedNewFile: () => void;
   createFile: (path: string) => Promise<string | null>;
   selectedTreePath: string | null;
-  onSelectTreeFile: (
-    path: string,
-    newTab?: boolean,
-    split?: Edge,
-    line?: number,
-  ) => void;
+  onSelectTreeFile: ComponentProps<typeof ProjectTree>['onSelect'];
   fileSearch: number;
   place: Place | null;
   localTerminalRunner: ((command: string, split?: Edge) => void) | undefined;
